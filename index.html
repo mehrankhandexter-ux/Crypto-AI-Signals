@@ -1,0 +1,386 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crypto Signal Pro</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080b12;color:#f5f5f5;
+ font-family:Arial,sans-serif;padding:18px;
+}
+.container{max-width:850px;margin:auto}
+header{text-align:center;padding:18px 0}
+h1{color:#e9bd63;margin:5px}
+.sub{color:#8993a5;font-size:13px}
+.panel{
+ background:#111722;border:1px solid #283142;
+ border-radius:14px;padding:18px;margin:14px 0;
+}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.row>*{flex:1;min-width:130px}
+label{display:block;color:#9da9bb;font-size:12px;margin-bottom:8px}
+select,button{
+ width:100%;padding:13px;border-radius:9px;
+ border:1px solid #344054;background:#182231;
+ color:white;font-size:15px;
+}
+button{background:#d6a94e;color:#111;font-weight:bold;
+ border:0;cursor:pointer}
+.price{font-size:30px;font-weight:bold;color:#eac36f}
+.muted{color:#929daf;font-size:12px}
+.signal{
+ text-align:center;padding:23px;border-radius:12px;
+ background:#192231;margin-top:15px
+}
+.signal h2{font-size:30px;margin:8px}
+.buy{color:#20d99a}
+.sell{color:#ff6477}
+.wait{color:#eac36f}
+.metrics{
+ display:grid;grid-template-columns:repeat(2,1fr);gap:12px
+}
+.metric{
+ background:#192231;border-radius:10px;padding:15px
+}
+.metric small{color:#99a5b6;display:block;margin-bottom:8px}
+.metric strong{font-size:19px;word-break:break-word}
+.reason{color:#c2cad6;line-height:1.8;font-size:14px}
+footer{text-align:center;color:#7f8998;font-size:12px;
+ padding:20px;line-height:1.7}
+#status{color:#e9bd63;font-size:12px}
+@media(min-width:600px){
+ .metrics{grid-template-columns:repeat(3,1fr)}
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+ <h1>₿ CRYPTO SIGNAL PRO</h1>
+ <div class="sub">LIVE MARKET ANALYSIS • BINANCE FUTURES</div>
+</header>
+
+<div class="panel">
+ <div class="row">
+  <div>
+   <label>SELECT COIN</label>
+   <select id="symbol">
+    <option>BTCUSDT</option>
+    <option>ETHUSDT</option>
+    <option>BNBUSDT</option>
+    <option>SOLUSDT</option>
+    <option>XRPUSDT</option>
+    <option>DOGEUSDT</option>
+    <option>ADAUSDT</option>
+    <option>LINKUSDT</option>
+    <option>AVAXUSDT</option>
+    <option>TRXUSDT</option>
+   </select>
+  </div>
+  <div>
+   <label>TIMEFRAME</label>
+   <select id="interval">
+    <option value="5m">5 Minutes</option>
+    <option value="15m" selected>15 Minutes</option>
+    <option value="30m">30 Minutes</option>
+    <option value="1h">1 Hour</option>
+    <option value="4h">4 Hours</option>
+    <option value="1d">1 Day</option>
+   </select>
+  </div>
+ </div>
+ <button onclick="analyze()" style="margin-top:15px">
+  ANALYZE MARKET
+ </button>
+ <p id="status">Connecting to Binance...</p>
+</div>
+
+<div class="panel">
+ <label>LIVE MARKET PRICE</label>
+ <div class="price" id="price">Loading...</div>
+ <div class="muted" id="marketInfo">Binance Futures</div>
+
+ <div class="signal">
+  <div class="muted">MARKET SIGNAL</div>
+  <h2 id="signal" class="wait">WAIT</h2>
+  <div id="signalText" class="muted">
+   Waiting for market analysis...
+  </div>
+ </div>
+</div>
+
+<div class="panel">
+ <h3>TRADE SETUP</h3>
+ <div class="metrics">
+  <div class="metric">
+   <small>ENTRY PRICE</small>
+   <strong id="entry">--</strong>
+  </div>
+  <div class="metric">
+   <small>STOP LOSS</small>
+   <strong id="sl">--</strong>
+  </div>
+  <div class="metric">
+   <small>TAKE PROFIT</small>
+   <strong id="tp">--</strong>
+  </div>
+  <div class="metric">
+   <small>RISK / REWARD</small>
+   <strong>1 : 2</strong>
+  </div>
+  <div class="metric">
+   <small>EMA 20</small>
+   <strong id="ema20">--</strong>
+  </div>
+  <div class="metric">
+   <small>EMA 50</small>
+   <strong id="ema50">--</strong>
+  </div>
+  <div class="metric">
+   <small>RSI 14</small>
+   <strong id="rsi">--</strong>
+  </div>
+  <div class="metric">
+   <small>ATR 14</small>
+   <strong id="atr">--</strong>
+  </div>
+  <div class="metric">
+   <small>TREND</small>
+   <strong id="trend">--</strong>
+  </div>
+ </div>
+</div>
+
+<div class="panel">
+ <h3>ANALYSIS REASONS</h3>
+ <div class="reason" id="reasons">
+  Market data is loading...
+ </div>
+</div>
+
+<div class="panel">
+ <h3>MARKET INFORMATION</h3>
+ <div class="reason">
+  Exchange: Binance USDⓈ-M Futures<br>
+  Data: Public market data<br>
+  Strategy: EMA 20/50 + RSI 14 + ATR 14<br>
+  Refresh: Every 20 seconds
+ </div>
+</div>
+
+<footer>
+ Crypto Signal Pro © 2026<br>
+ Educational technical-analysis tool.<br>
+ Signals are not guaranteed. Futures trading involves
+ substantial risk. Always verify entries and use demo trading.
+</footer>
+
+</div>
+
+<script>
+const API = "https://fapi.binance.com";
+
+function ema(values, period) {
+ let k = 2 / (period + 1);
+ let result = values[0];
+
+ for(let i=1;i<values.length;i++){
+  result = values[i]*k + result*(1-k);
+ }
+ return result;
+}
+
+function rsi(values, period=14) {
+ let gains=0, losses=0;
+
+ for(let i=values.length-period;i<values.length;i++){
+  let change=values[i]-values[i-1];
+  if(change>0) gains+=change;
+  else losses-=change;
+ }
+
+ let avgGain=gains/period;
+ let avgLoss=losses/period;
+
+ if(avgLoss===0) return 100;
+ return 100-(100/(1+avgGain/avgLoss));
+}
+
+function atr(candles, period=14) {
+ let ranges=[];
+
+ for(let i=candles.length-period;i<candles.length;i++){
+  let c=candles[i];
+  let prev=candles[i-1];
+  ranges.push(Math.max(
+   c.high-c.low,
+   Math.abs(c.high-prev.close),
+   Math.abs(c.low-prev.close)
+  ));
+ }
+
+ return ranges.reduce((a,b)=>a+b,0)/period;
+}
+
+function format(n){
+ if(!Number.isFinite(n)) return "--";
+ return n.toLocaleString("en-US",{
+  minimumFractionDigits:2,
+  maximumFractionDigits:8
+ });
+}
+
+async function getData(symbol, interval){
+ const url=API+"/fapi/v1/klines?symbol="+symbol+
+ "&interval="+interval+"&limit=150";
+
+ const response=await fetch(url);
+ if(!response.ok) throw new Error("Binance API error: "+response.status);
+
+ const raw=await response.json();
+
+ if(!Array.isArray(raw)||raw.length<60)
+  throw new Error("Not enough market data");
+
+ return raw.map(k=>({
+  time:k[0],
+  open:+k[1],
+  high:+k[2],
+  low:+k[3],
+  close:+k[4]
+ }));
+}
+
+async function getPrice(symbol){
+ const response=await fetch(
+  API+"/fapi/v2/ticker/price?symbol="+symbol
+ );
+ if(!response.ok) throw new Error("Price unavailable");
+ const data=await response.json();
+ return Number(data.price);
+}
+
+async function analyze(){
+ const symbol=document.getElementById("symbol").value;
+ const interval=document.getElementById("interval").value;
+ const status=document.getElementById("status");
+
+ status.textContent="Analyzing live market...";
+
+ try{
+  const [allCandles,price]=await Promise.all([
+   getData(symbol,interval),
+   getPrice(symbol)
+  ]);
+
+  // Use closed candles only
+  const candles=allCandles.slice(0,-1);
+  const closes=candles.map(c=>c.close);
+
+  const ema20=ema(closes.slice(-100),20);
+  const ema50=ema(closes.slice(-120),50);
+  const currentRSI=rsi(closes);
+  const currentATR=atr(candles);
+
+  let signal="WAIT";
+  let reasons=[];
+  let trend="SIDEWAYS";
+
+  if(ema20>ema50){
+   trend="BULLISH";
+   reasons.push("EMA 20 is above EMA 50: bullish trend.");
+  }else{
+   trend="BEARISH";
+   reasons.push("EMA 20 is below EMA 50: bearish trend.");
+  }
+
+  if(closes[closes.length-1]>ema20){
+   reasons.push("Last closed candle is above EMA 20.");
+  }else{
+   reasons.push("Last closed candle is below EMA 20.");
+  }
+
+  reasons.push("RSI 14: "+currentRSI.toFixed(2));
+  reasons.push("ATR 14: "+format(currentATR));
+
+  if(ema20>ema50 &&
+     closes[closes.length-1]>ema20 &&
+     currentRSI>=52 && currentRSI<=68){
+   signal="BUY";
+   reasons.push("Bullish EMA and RSI conditions confirmed.");
+  }
+  else if(ema20<ema50 &&
+          closes[closes.length-1]<ema20 &&
+          currentRSI>=32 && currentRSI<=48){
+   signal="SELL";
+   reasons.push("Bearish EMA and RSI conditions confirmed.");
+  }
+  else{
+   reasons.push("Conditions are not fully aligned. Avoid a forced trade.");
+  }
+
+  let entry=price;
+  let stop=0;
+  let target=0;
+
+  if(signal==="BUY"){
+   stop=entry-(currentATR*1.5);
+   target=entry+(currentATR*3);
+  }
+  else if(signal==="SELL"){
+   stop=entry+(currentATR*1.5);
+   target=entry-(currentATR*3);
+  }
+
+  document.getElementById("price").textContent="$"+format(price);
+  document.getElementById("entry").textContent=
+   signal==="WAIT"?"--":format(entry);
+  document.getElementById("sl").textContent=
+   signal==="WAIT"?"--":format(stop);
+  document.getElementById("tp").textContent=
+   signal==="WAIT"?"--":format(target);
+
+  document.getElementById("ema20").textContent=format(ema20);
+  document.getElementById("ema50").textContent=format(ema50);
+  document.getElementById("rsi").textContent=currentRSI.toFixed(2);
+  document.getElementById("atr").textContent=format(currentATR);
+  document.getElementById("trend").textContent=trend;
+
+  const signalElement=document.getElementById("signal");
+  signalElement.textContent=signal;
+  signalElement.className=signal.toLowerCase();
+
+  document.getElementById("signalText").textContent=
+   signal==="WAIT"?"No clear trade setup":
+   "Potential "+signal+" opportunity detected";
+
+  document.getElementById("reasons").innerHTML=
+   reasons.map(x=>"• "+x).join("<br>");
+
+  document.getElementById("marketInfo").textContent=
+   symbol+" • "+interval+" • Live price";
+
+  status.textContent="Updated: "+new Date().toLocaleTimeString();
+
+ }catch(error){
+  status.textContent="Error: "+error.message+
+   " — Try again shortly.";
+  document.getElementById("reasons").textContent=
+   "Could not complete analysis. Check internet or try another coin.";
+ }
+}
+
+document.getElementById("symbol").addEventListener("change",analyze);
+document.getElementById("interval").addEventListener("change",analyze);
+
+analyze();
+setInterval(analyze,20000);
+</script>
+</body>
+</html>
