@@ -1,0 +1,124 @@
+"""Educational signal-only scanner. pip install ccxt pandas numpy"""
+import argparse
+import csv
+import time
+from datetime import datetime, timezone
+import ccxt
+import numpy as np
+import pandas as pd
+
+
+def analyse(rows, timeframe):
+    df = pd.DataFrame(rows, columns=['ts','open','high','low','close','volume'])
+    if len(df) < 85:
+        return None
+    # Ignore the currently forming candle to avoid repainting.
+    df = df.iloc[:-1].copy().reset_index(drop=True)
+    h, l, c, o = [df[k].to_numpy(dtype=float) for k in ('high','low','close','open')]
+    if np.any(c <= 0):
+        return None
+    tr = np.maximum(h[1:]-l[1:], np.maximum(abs(h[1:]-c[:-1]), abs(l[1:]-c[:-1])))
+    atr = float(np.mean(tr[-14:]))
+    if atr <= 0:
+        return None
+    price = c[-1]
+    # Confirmed fractal swings: two candles on either side.
+    swing_highs = [i for i in range(2,len(df)-2) if h[i] > max(h[i-2:i]) and h[i] > max(h[i+1:i+3])]
+    swing_lows = [i for i in range(2,len(df)-2) if l[i] < min(l[i-2:i]) and l[i] < min(l[i+1:i+3])]
+    if not swing_highs or not swing_lows:
+        return None
+    sh, sl = swing_highs[-1], swing_lows[-1]
+    prev_high, prev_low = h[sh], l[sl]
+    # BOS / CHOCH proxy: close beyond confirmed swing.
+    bullish_break = price > prev_high and sh < len(df)-3
+    bearish_break = price < prev_low and sl < len(df)-3
+    # Liquidity sweep: recent wick outside earlier 20-bar range and close back inside.
+    prior_hi, prior_lo = max(h[-22:-2]), min(l[-22:-2])
+    bull_sweep = l[-1] < prior_lo and price > prior_lo
+    bear_sweep = h[-1] > prior_hi and price < prior_hi
+    # Fair value gap: three-candle imbalance, recent and not fully invalidated.
+    bull_fvg = bear_fvg = False
+    for i in range(max(2,len(df)-15),len(df)):
+        if l[i] > h[i-2] and price >= h[i-2] and price <= l[i]+atr:
+            bull_fvg = True
+        if h[i] < l[i-2] and price <= l[i-2] and price >= h[i]-atr:
+            bear_fvg = True
+    # Order block proxy: last opposite-colour candle before a strong displacement.
+    bull_ob = bear_ob = False
+    for i in range(max(1,len(df)-12),len(df)-1):
+        if c[i] < o[i] and c[i+1] > h[i] and c[i+1]-o[i+1] > atr:
+            bull_ob |= l[i] <= price <= h[i]+atr
+        if c[i] > o[i] and c[i+1] < l[i] and o[i+1]-c[i+1] > atr:
+            bear_ob |= l[i]-atr <= price <= h[i]
+    # CRT proxy: previous completed candle as reference range, breakout + close.
+    crt_long = price > h[-2] and c[-2] <= h[-3]
+    crt_short = price < l[-2] and c[-2] >= l[-3]
+    # Trend proxy, and premium/discount within recent 50-bar range.
+    ema = pd.Series(c).ewm(span=34,adjust=False).mean().iloc[-1]
+    midpoint = (max(h[-50:])+min(l[-50:]))/2
+    long_checks = {'BOS':bullish_break,'Sweep':bull_sweep,'FVG':bull_fvg,'OB':bull_ob,'CRT':crt_long,'Discount':price<midpoint,'EMA':price>ema}
+    short_checks = {'BOS':bearish_break,'Sweep':bear_sweep,'FVG':bear_fvg,'OB':bear_ob,'CRT':crt_short,'Premium':price>midpoint,'EMA':price<ema}
+    ls, ss = sum(long_checks.values()),sum(short_checks.values())
+    # Require at least one structure/liquidity event plus 4 confirmations.
+    if ls >= 4 and ls > ss and (bullish_break or bull_sweep):
+        side,checks,score = 'LONG',long_checks,ls
+        stop = min(min(l[-10:]),price-1.5*atr)
+        target = price+2*(price-stop)
+    elif ss >= 4 and ss > ls and (bearish_break or bear_sweep):
+        side,checks,score = 'SHORT',short_checks,ss
+        stop = max(max(h[-10:]),price+1.5*atr)
+        target = price-2*(stop-price)
+        if target <= 0:
+            return None
+    else:
+        return None
+    return {'time_utc':datetime.fromtimestamp(df.ts.iloc[-1]/1000,timezone.utc).isoformat(),
+            'timeframe':timeframe,'side':side,'score':f'{score}/7',
+            'entry_reference':round(price,10),'stop_reference':round(stop,10),
+            'target_reference':round(target,10),
+            'reasons':'+'.join(k for k,v in checks.items() if v)}
+
+
+def run(args):
+    exchange_class = getattr(ccxt,args.exchange)
+    ex = exchange_class({'enableRateLimit':True,'timeout':20000})
+    ex.load_markets()
+    markets = [s for s,m in ex.markets.items() if m.get('active') is not False
+               and m.get('spot') and m.get('quote') == args.quote and '/' in s]
+    if args.symbols:
+        selected = {s.strip().upper() for s in args.symbols.split(',')}
+        markets = [s for s in markets if s.upper() in selected]
+    markets = sorted(markets)[:args.max_coins] if args.max_coins else sorted(markets)
+    if not markets:
+        print('No matching spot markets found.'); return
+    results = []
+    for index,symbol in enumerate(markets,1):
+        try:
+            bars = ex.fetch_ohlcv(symbol,args.timeframe,limit=150)
+            signal = analyse(bars,args.timeframe)
+            if signal:
+                signal = {'symbol':symbol,**signal}
+                results.append(signal)
+                print(f"{symbol}: {signal['side']} score={signal['score']} entry={signal['entry_reference']} SL={signal['stop_reference']} TP={signal['target_reference']} | {signal['reasons']}")
+        except (ccxt.BaseError,ValueError,IndexError) as err:
+            print(f'{symbol}: skipped ({str(err)[:110]})')
+        if index % 50 == 0:
+            print(f'Scanned {index}/{len(markets)} markets')
+        time.sleep(args.delay)
+    if results:
+        with open(args.output,'w',newline='',encoding='utf-8') as f:
+            writer=csv.DictWriter(f,fieldnames=list(results[0]));writer.writeheader();writer.writerows(results)
+        print(f'Saved {len(results)} signals to {args.output}')
+    else:
+        print('No qualifying signals in this scan.')
+
+if __name__ == '__main__':
+    p=argparse.ArgumentParser(description='ICT/SMC/CRT educational spot signal scanner')
+    p.add_argument('--exchange',default='binance')
+    p.add_argument('--quote',default='USDT')
+    p.add_argument('--timeframe',default='5m',choices=['1m','3m','5m','15m'])
+    p.add_argument('--symbols',default='',help='e.g. BTC/USDT,ETH/USDT')
+    p.add_argument('--max-coins',type=int,default=0,help='0 = all eligible spot pairs')
+    p.add_argument('--delay',type=float,default=0.15)
+    p.add_argument('--output',default='signals.csv')
+    run(p.parse_args())
